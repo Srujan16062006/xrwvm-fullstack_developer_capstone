@@ -140,3 +140,5 @@ STATICFILES_DIRS = []
 STATICFILES_DIRS = [os.path.join(BASE_DIR, 'frontend/static'), os.path.join(BASE_DIR, 'frontend/build'), os.path.join(BASE_DIR, 'frontend/build/static')]
 
 CSRF_TRUSTED_ORIGINS = ["https://*.proxy.cognitiveclass.ai"]
+
+CSRF_TRUSTED_ORIGINS = ["https://*.proxy.cognitiveclass.ai"]

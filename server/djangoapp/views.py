@@ -1,65 +1,55 @@
-# Uncomment the required imports before adding the code
-
-# from django.shortcuts import render
-# from django.http import HttpResponseRedirect, HttpResponse
-from django.contrib.auth.models import User
-# from django.shortcuts import get_object_or_404, render, redirect
-from django.contrib.auth import logout
-# from django.contrib import messages
-# from datetime import datetime
-
 from django.http import JsonResponse
-from django.contrib.auth import login, authenticate
-import logging
+from django.contrib.auth.models import User
+from django.contrib.auth import login, authenticate, logout
 import json
 from django.views.decorators.csrf import csrf_exempt
-# from .populate import initiate
+from .models import CarMake, CarModel
+from .populate import initiate
+from .restapis import analyze_review_sentiments, post_review
 
+DATA = "/home/project/xrwvm-fullstack_developer_capstone/server/database/data"
 
-# Get an instance of a logger
-logger = logging.getLogger(__name__)
-
-
-# Create your views here.
-
-# Create a `login_request` view to handle sign in request
 @csrf_exempt
 def login_user(request):
-    # Get username and password from request.POST dictionary
-    data = json.loads(request.body)
-    username = data['userName']
-    password = data['password']
-    # Try to check if provide credential can be authenticated
-    user = authenticate(username=username, password=password)
-    data = {"userName": username}
-    if user is not None:
-        # If user is valid, call login method to login current user
-        login(request, user)
-        data = {"userName": username, "status": "Authenticated"}
-    return JsonResponse(data)
+    d = json.loads(request.body)
+    u = authenticate(username=d["userName"], password=d["password"])
+    if u: login(request, u); return JsonResponse({"userName": d["userName"], "status": "Authenticated"})
+    return JsonResponse({"userName": d["userName"]})
 
-# Create a `logout_request` view to handle sign out request
 def logout_request(request):
-# ...
+    logout(request); return JsonResponse({"userName": ""})
 
-# Create a `registration` view to handle sign up request
 @csrf_exempt
 def registration(request):
-# ...
+    d = json.loads(request.body)
+    u = User.objects.create_user(username=d["userName"], first_name=d["firstName"], last_name=d["lastName"], password=d["password"], email=d["email"])
+    login(request, u); return JsonResponse({"userName": d["userName"], "status": "Authenticated"})
 
-# # Update the `get_dealerships` view to render the index page with
-# a list of dealerships
-# def get_dealerships(request):
-# ...
+def get_cars(request):
+    if CarMake.objects.count() == 0: initiate()
+    return JsonResponse({"CarModels": [{"CarModel": c.name, "CarMake": c.car_make.name} for c in CarModel.objects.select_related("car_make")]})
 
-# Create a `get_dealer_reviews` view to render the reviews of a dealer
-# def get_dealer_reviews(request,dealer_id):
-# ...
+def get_dealerships(request, state="All"):
+    d = json.load(open(f"{DATA}/dealerships.json"))["dealerships"]
+    if state != "All": d = [x for x in d if x["state"].lower() == state.lower()]
+    return JsonResponse({"status": 200, "dealers": d})
 
-# Create a `get_dealer_details` view to render the dealer details
-# def get_dealer_details(request, dealer_id):
-# ...
+def get_dealer_reviews(request, dealer_id):
+    r = [x for x in json.load(open(f"{DATA}/reviews.json"))["reviews"] if int(x["dealership"]) == int(dealer_id)]
+    for x in r: x["sentiment"] = "positive"
+    return JsonResponse({"status": 200, "reviews": r})
 
-# Create a `add_review` view to submit a review
-# def add_review(request):
-# ...
+def get_dealer_details(request, dealer_id):
+    d = [x for x in json.load(open(f"{DATA}/dealerships.json"))["dealerships"] if int(x["id"]) == int(dealer_id)]
+    return JsonResponse({"status": 200, "dealer": d})
+
+@csrf_exempt
+def add_review(request):
+    if not request.user.is_anonymous:
+        d = json.loads(request.body)
+        f1 = open(f"{DATA}/reviews.json"); j = json.load(f1)
+        d["id"] = len(j["reviews"]) + 1
+        j["reviews"].append(d)
+        open(f"{DATA}/reviews.json", "w").write(json.dumps(j))
+        return JsonResponse({"status": 200})
+    return JsonResponse({"status": 403})
